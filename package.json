@@ -1,6 +1,6 @@
 {
    "name": "astro-tooltip",
-   "version": "0.1.0",
+   "version": "0.1.1",
    "description": "Tooltips and popovers for Astro. Zero runtime JS: native CSS anchor positioning and the Popover API. UI-framework agnostic, accessible, no Popper/Floating UI.",
    "type": "module",
    "author": "Nicolás Picotto",
