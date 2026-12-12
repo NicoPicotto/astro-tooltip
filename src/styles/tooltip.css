@@ -1,0 +1,298 @@
+/*
+ * astro-tooltip — tooltips & popovers for Astro
+ * ----------------------------------------------
+ * Zero runtime JS. Always. Layered so nothing can ever break:
+ *
+ *   BASE      : classic CSS tooltip (position: absolute inside the trigger).
+ *               Works in every browser. No flipping.
+ *
+ *   ANCHORED  : inside @supports (anchor-scope) — the tooltip becomes
+ *               position: fixed + CSS anchor positioning. It escapes
+ *               `overflow: hidden` parents and flips when it doesn't fit.
+ *
+ *   POPOVERS  : native Popover API (`popovertarget` + `popover`). Click,
+ *               light-dismiss and Escape come free from the browser. When the
+ *               popover has a `position-anchor`, it's placed next to its
+ *               trigger; otherwise it stays centred (the UA default).
+ *
+ * There is no JavaScript anywhere in this library. Not optional, not lazy:
+ * none. Accessibility wiring (aria-describedby, anchors) happens at build
+ * time in the Astro components.
+ *
+ * Theming: every visual value is a CSS custom property read with a fallback,
+ * so you can set them on :root, on any ancestor, or inline on the element.
+ * Precedence: inline > preset attribute > inherited > default.
+ *
+ * Everything lives in `@layer astro-tooltip` so your own styles always win
+ * without specificity fights.
+ */
+
+@layer astro-tooltip {
+   /* ============================================================
+    * PRESETS — sugar over the custom properties
+    * ============================================================ */
+   [data-tooltip][data-tooltip-theme="light"],
+   [data-popover][data-popover-theme="light"] {
+      --tooltip-bg: #fafafa;
+      --tooltip-color: #18181b;
+      --tooltip-border: rgb(0 0 0 / 0.08);
+      --popover-bg: #ffffff;
+      --popover-color: #18181b;
+      --popover-border: rgb(0 0 0 / 0.1);
+   }
+
+   [data-tooltip][data-tooltip-delay="instant"] { --tooltip-delay: 0ms; }
+   [data-tooltip][data-tooltip-delay="short"]   { --tooltip-delay: 100ms; }
+   [data-tooltip][data-tooltip-delay="long"]    { --tooltip-delay: 500ms; }
+
+   [data-tooltip][data-tooltip-size="small"] { --tooltip-font-size: 0.75rem; }
+   [data-tooltip][data-tooltip-size="large"] { --tooltip-font-size: 0.9375rem; }
+
+   /* ============================================================
+    * TOOLTIP — BASE (every browser)
+    * ============================================================ */
+   [data-tooltip] {
+      position: relative;
+   }
+
+   [data-tooltip]::after {
+      /* Text comes from the attribute. The `/ ""` alt text hides the
+         generated content from assistive tech so it never pollutes the
+         trigger's accessible name. Older browsers use the first line. */
+      content: attr(data-tooltip);
+      content: attr(data-tooltip) / "";
+
+      position: absolute;
+      z-index: var(--tooltip-z, 1000);
+      box-sizing: border-box;
+      width: max-content;
+      max-width: var(--tooltip-max-width, 16rem);
+      padding: var(--tooltip-padding, 0.375em 0.625em);
+      border: 1px solid var(--tooltip-border, rgb(255 255 255 / 0.08));
+      border-radius: var(--tooltip-radius, 6px);
+      background: var(--tooltip-bg, #18181b);
+      color: var(--tooltip-color, #fafafa);
+      box-shadow: var(--tooltip-shadow, 0 4px 16px rgb(0 0 0 / 0.25));
+      font-family: var(--tooltip-font-family, inherit);
+      font-size: var(--tooltip-font-size, 0.8125rem);
+      font-weight: var(--tooltip-font-weight, 500);
+      font-style: normal;
+      line-height: 1.35;
+      letter-spacing: normal;
+      text-align: center;
+      text-decoration: none;
+      text-indent: 0;
+      text-shadow: none;
+      text-transform: none;
+      text-wrap: balance;
+      white-space: normal;
+      cursor: default;
+
+      /* Placement: top (default). Every placement rule sets all insets. */
+      top: auto;
+      right: auto;
+      bottom: calc(100% + var(--tooltip-offset, 8px));
+      left: 50%;
+      transform: translateX(-50%);
+      --_tooltip-dx: 0;
+      --_tooltip-dy: 1;
+
+      /* Hidden state. Visibility (not display) keeps it hit-testable while
+         fading out, so the pointer can travel from trigger to tooltip. */
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      translate: calc(var(--_tooltip-dx) * var(--_tooltip-motion, 0px))
+         calc(var(--_tooltip-dy) * var(--_tooltip-motion, 0px));
+      transition:
+         opacity var(--tooltip-duration, 150ms) var(--tooltip-easing, cubic-bezier(0.16, 1, 0.3, 1)) var(--tooltip-hide-delay, 80ms),
+         translate var(--tooltip-duration, 150ms) var(--tooltip-easing, cubic-bezier(0.16, 1, 0.3, 1)) var(--tooltip-hide-delay, 80ms),
+         visibility 0s linear calc(var(--tooltip-hide-delay, 80ms) + var(--tooltip-duration, 150ms));
+   }
+
+   /* data-tooltip="" (empty) => show the element's aria-label instead.
+      Perfect for icon-only buttons: one string is both the accessible name
+      and the visible tooltip. */
+   [data-tooltip=""]::after {
+      content: attr(aria-label);
+      content: attr(aria-label) / "";
+   }
+   [data-tooltip=""]:not([aria-label])::after {
+      display: none;
+   }
+
+   /* Placements (base). Every placement rule sets all four insets. */
+   [data-tooltip][data-tooltip-placement="bottom"]::after {
+      top: calc(100% + var(--tooltip-offset, 8px));
+      right: auto;
+      bottom: auto;
+      left: 50%;
+      transform: translateX(-50%);
+      --_tooltip-dx: 0;
+      --_tooltip-dy: -1;
+   }
+   [data-tooltip][data-tooltip-placement="left"]::after {
+      top: 50%;
+      right: calc(100% + var(--tooltip-offset, 8px));
+      bottom: auto;
+      left: auto;
+      transform: translateY(-50%);
+      --_tooltip-dx: 1;
+      --_tooltip-dy: 0;
+   }
+   [data-tooltip][data-tooltip-placement="right"]::after {
+      top: 50%;
+      right: auto;
+      bottom: auto;
+      left: calc(100% + var(--tooltip-offset, 8px));
+      transform: translateY(-50%);
+      --_tooltip-dx: -1;
+      --_tooltip-dy: 0;
+   }
+   /* Visible state: keyboard focus (on the trigger or anything inside it),
+      or forced open. */
+   [data-tooltip]:is(:focus-visible, :has(:focus-visible), [data-tooltip-open])::after {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      translate: 0 0;
+      transition:
+         opacity var(--tooltip-duration, 150ms) var(--tooltip-easing, cubic-bezier(0.16, 1, 0.3, 1)) var(--tooltip-delay, 100ms),
+         translate var(--tooltip-duration, 150ms) var(--tooltip-easing, cubic-bezier(0.16, 1, 0.3, 1)) var(--tooltip-delay, 100ms),
+         visibility 0s linear var(--tooltip-delay, 100ms);
+   }
+   /* Hover only on devices that really hover (no sticky tooltips on touch). */
+   @media (hover: hover) {
+      [data-tooltip]:hover::after {
+         opacity: 1;
+         visibility: visible;
+         pointer-events: auto;
+         translate: 0 0;
+         transition:
+            opacity var(--tooltip-duration, 150ms) var(--tooltip-easing, cubic-bezier(0.16, 1, 0.3, 1)) var(--tooltip-delay, 100ms),
+            translate var(--tooltip-duration, 150ms) var(--tooltip-easing, cubic-bezier(0.16, 1, 0.3, 1)) var(--tooltip-delay, 100ms),
+            visibility 0s linear var(--tooltip-delay, 100ms);
+      }
+   }
+   /* Motion only for users who haven't asked to reduce it. */
+   @media (prefers-reduced-motion: no-preference) {
+      [data-tooltip]::after {
+         --_tooltip-motion: var(--tooltip-motion, 4px);
+      }
+   }
+
+   /* ============================================================
+    * TOOLTIP — ANCHORED (progressive enhancement)
+    * position: fixed => escapes overflow:hidden parents.
+    * anchor-scope   => every trigger anchors its own ::after.
+    * try-fallbacks  => flips to the other side when it doesn't fit.
+    * Browsers without support keep the BASE rules above.
+    * ============================================================ */
+   @supports (anchor-scope: all) and (position-try-fallbacks: flip-block) {
+      [data-tooltip] {
+         anchor-name: --astro-tooltip;
+         anchor-scope: --astro-tooltip;
+      }
+
+      [data-tooltip]::after,
+      [data-tooltip][data-tooltip-placement]::after {
+         position: fixed;
+         position-anchor: --astro-tooltip;
+         inset: auto;
+         transform: none;
+         margin: var(--tooltip-offset, 8px);
+         position-area: top;
+         position-try-fallbacks: flip-block;
+         position-visibility: anchors-visible;
+      }
+      [data-tooltip][data-tooltip-placement="bottom"]::after {
+         position-area: bottom;
+      }
+      [data-tooltip][data-tooltip-placement="left"]::after {
+         position-area: left;
+         position-try-fallbacks: flip-inline, top, bottom;
+      }
+      [data-tooltip][data-tooltip-placement="right"]::after {
+         position-area: right;
+         position-try-fallbacks: flip-inline, top, bottom;
+      }
+   }
+
+   /* ============================================================
+    * POPOVER — native Popover API
+    * <button popovertarget="menu">…</button>
+    * <div id="menu" popover data-popover="bottom">…</div>
+    * ============================================================ */
+   [data-popover] {
+      box-sizing: border-box;
+      min-width: var(--popover-min-width, 10rem);
+      max-width: var(--popover-max-width, min(22rem, calc(100vw - 2rem)));
+      max-height: var(--popover-max-height, min(28rem, calc(100vh - 2rem)));
+      overflow: auto;
+      padding: var(--popover-padding, 0.75rem);
+      border: 1px solid var(--popover-border, rgb(255 255 255 / 0.1));
+      border-radius: var(--popover-radius, 10px);
+      background: var(--popover-bg, #18181b);
+      color: var(--popover-color, #fafafa);
+      box-shadow: var(--popover-shadow, 0 12px 40px rgb(0 0 0 / 0.35));
+      --_popover-dy: -1;
+   }
+   [data-popover^="top"] {
+      --_popover-dy: 1;
+   }
+
+   /* Entry/exit animation. Hidden state only exists where :popover-open is
+      understood, so a browser without the Popover API never hides content. */
+   @supports selector(:popover-open) {
+      [data-popover] {
+         opacity: 0;
+         translate: 0 calc(var(--_popover-dy) * var(--_popover-motion, 0px));
+         transition:
+            opacity var(--popover-duration, 180ms) var(--popover-easing, cubic-bezier(0.16, 1, 0.3, 1)),
+            translate var(--popover-duration, 180ms) var(--popover-easing, cubic-bezier(0.16, 1, 0.3, 1)),
+            overlay var(--popover-duration, 180ms) allow-discrete,
+            display var(--popover-duration, 180ms) allow-discrete;
+      }
+      [data-popover]:popover-open {
+         opacity: 1;
+         translate: 0 0;
+      }
+      @starting-style {
+         [data-popover]:popover-open {
+            opacity: 0;
+            translate: 0 calc(var(--_popover-dy) * var(--_popover-motion, 0px));
+         }
+      }
+   }
+   @media (prefers-reduced-motion: no-preference) {
+      [data-popover] {
+         --_popover-motion: var(--popover-motion, 6px);
+      }
+   }
+
+   /* Anchored placement. Only applies when the popover has an explicit
+      `position-anchor` (the <Popover> component sets it for you at build
+      time; with raw markup, add it inline). Without one, the popover keeps
+      the browser's default: centred in the viewport. */
+   @supports (position-area: bottom) and (position-try-fallbacks: flip-block) {
+      [data-popover][style*="position-anchor"] {
+         inset: auto;
+         margin: var(--popover-offset, 8px);
+         position-area: bottom;
+         position-try-fallbacks: flip-block, flip-inline;
+      }
+      [data-popover="top"][style*="position-anchor"]          { position-area: top; }
+      [data-popover="bottom-start"][style*="position-anchor"] { position-area: bottom span-right; }
+      [data-popover="bottom-end"][style*="position-anchor"]   { position-area: bottom span-left; }
+      [data-popover="top-start"][style*="position-anchor"]    { position-area: top span-right; }
+      [data-popover="top-end"][style*="position-anchor"]      { position-area: top span-left; }
+      [data-popover="left"][style*="position-anchor"] {
+         position-area: left;
+         position-try-fallbacks: flip-inline, bottom, top;
+      }
+      [data-popover="right"][style*="position-anchor"] {
+         position-area: right;
+         position-try-fallbacks: flip-inline, bottom, top;
+      }
+   }
+}

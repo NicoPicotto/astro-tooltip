@@ -1,0 +1,52 @@
+---
+import Tooltip from "astro-tooltip/Tooltip.astro";
+import Popover from "astro-tooltip/Popover.astro";
+---
+<html lang="en">
+  <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width" /><title>astro-tooltip playground</title></head>
+  <body style="font-family: system-ui; background:#0a0a0a; color:#eee; padding: 0 2rem 60vh; margin:0;">
+    <!-- Edge case: trigger glued to the top edge (should flip to bottom) -->
+    <button id="edge-top" data-tooltip="I flipped to the bottom because there is no room above">Top edge</button>
+    <button id="edge-right" data-tooltip="I should stay inside the viewport on the right side" style="position:absolute; right:0; top:0">Right edge</button>
+
+    <h1 style="margin-top:4rem">astro-tooltip playground</h1>
+
+    <h2>Raw attribute — placements</h2>
+    <div style="display:flex; gap:1rem; padding:3rem 0">
+      <button id="t-top" data-tooltip="Top (default)">top</button>
+      <button id="t-bottom" data-tooltip="Bottom" data-tooltip-placement="bottom">bottom</button>
+      <button id="t-left" data-tooltip="Left" data-tooltip-placement="left">left</button>
+      <button id="t-right" data-tooltip="Right" data-tooltip-placement="right">right</button>
+      <button id="t-open" data-tooltip="Forced open" data-tooltip-open>open</button>
+      <button id="t-light" data-tooltip="Light theme" data-tooltip-theme="light">light</button>
+      <button id="t-label" aria-label="Copy to clipboard" data-tooltip>⎘</button>
+      <a id="t-link" href="#" data-tooltip="Works on inline links too">a link</a>
+    </div>
+
+    <h2>Inside overflow: hidden (anchored mode escapes it)</h2>
+    <div style="overflow:hidden; border:1px dashed #555; padding:.5rem; height:2.5rem">
+      <button id="t-clip" data-tooltip="I escape the overflow:hidden box when anchor positioning is supported">clipped?</button>
+    </div>
+
+    <h2>Component</h2>
+    <div style="display:flex; gap:1rem; padding:2rem 0">
+      <Tooltip text="Wrapper mode"><button id="c-wrap">wrapped button</button></Tooltip>
+      <Tooltip as="button" id="c-as" text="Rendered as the button" placement="bottom">as=button</Tooltip>
+      <Tooltip as="button" id="c-label" text="Delete" label theme="light">🗑</Tooltip>
+      <Tooltip text="A much longer tooltip that should wrap nicely onto several lines because it has a max width" maxWidth="14rem"><span tabindex="0">long text</span></Tooltip>
+    </div>
+
+    <h2>Popovers</h2>
+    <div style="display:flex; gap:1rem">
+      <Popover label="Component popover" placement="bottom-start">
+        <p style="margin:0 0 .5rem">Native popover, anchored, zero JS.</p>
+        <button data-tooltip="Tooltips inside popovers work">hover me</button>
+      </Popover>
+      <Popover label="Top" placement="top" theme="light">Light, on top.</Popover>
+      <button id="raw-trigger" popovertarget="raw-pop">Raw popover</button>
+      <div id="raw-pop" popover data-popover="bottom">Raw markup without an anchor: centred (browser default).</div>
+      <button popovertarget="raw-anchored" style="anchor-name: --raw">Raw + anchor</button>
+      <div id="raw-anchored" popover data-popover="right" style="position-anchor: --raw">Raw markup with an inline anchor.</div>
+    </div>
+  </body>
+</html>

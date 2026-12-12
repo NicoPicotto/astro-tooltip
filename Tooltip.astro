@@ -1,0 +1,99 @@
+---
+/*
+ * <Tooltip> — ergonomic wrapper over the `data-tooltip` attribute.
+ * Works the same under both engines because it only sets attributes and a
+ * few CSS custom properties; the integration's CSS (and optional JS) does
+ * the rest.
+ *
+ *   Wrap anything (the wrapper shows the tooltip on hover, or when anything
+ *   inside it gets keyboard focus):
+ *     <Tooltip text="Copy to clipboard"><button>⎘</button></Tooltip>
+ *
+ *   Or render the trigger itself with `as` (best for accessibility):
+ *     <Tooltip as="button" text="Copy to clipboard" label>⎘</Tooltip>
+ *
+ * For raw HTML (no component), just use the attribute directly:
+ *   <button data-tooltip="Copy to clipboard">⎘</button>
+ */
+export type TooltipPlacement = "top" | "bottom" | "left" | "right";
+
+interface Props {
+  /** The tooltip text. */
+  text: string;
+  /** Preferred side. Flips automatically when it doesn't fit. @default "top" */
+  placement?: TooltipPlacement;
+  /** Element/tag to render. @default "span" */
+  as?: string;
+  /**
+   * Use `text` as the element's accessible name (sets aria-label). Use it
+   * for icon-only triggers rendered with `as`.
+   */
+  label?: boolean;
+  /** Visual theme preset. @default "dark" */
+  theme?: "dark" | "light";
+  /** Delay preset before showing. @default "short" */
+  delay?: "instant" | "short" | "long";
+  /** Size preset. */
+  size?: "small" | "large";
+  /** Gap between trigger and tooltip, e.g. "12px". */
+  offset?: string;
+  /** Max tooltip width, e.g. "20rem". */
+  maxWidth?: string;
+  /** Force the tooltip visible (docs, demos, onboarding). */
+  open?: boolean;
+  class?: string;
+  [key: string]: unknown;
+}
+
+const {
+  text,
+  placement,
+  as: Tag = "span",
+  label = false,
+  theme,
+  delay,
+  size,
+  offset,
+  maxWidth,
+  open = false,
+  class: className,
+  style: userStyle,
+  ...rest
+} = Astro.props;
+
+const vars = [
+  offset ? `--tooltip-offset:${offset}` : "",
+  maxWidth ? `--tooltip-max-width:${maxWidth}` : "",
+]
+  .filter(Boolean)
+  .join(";");
+
+const style = [vars, userStyle].filter(Boolean).join(";") || undefined;
+
+// When the component renders the trigger itself (`as`), wire the tooltip text
+// as an accessible description at build time: a hidden span + aria-describedby.
+// No runtime JS. (In wrapper mode the focusable element is inside the slot, so
+// it can't be wired from here — prefer `as` or the raw attribute for that.)
+const isTrigger = Astro.props.as != null;
+const descId = isTrigger && !label ? `astro-tooltip-${Math.random().toString(36).slice(2, 9)}` : undefined;
+const describedBy = descId
+  ? [rest["aria-describedby"], descId].filter(Boolean).join(" ")
+  : (rest["aria-describedby"] as string | undefined);
+delete rest["aria-describedby"];
+---
+
+<Tag
+  data-tooltip={label ? "" : text}
+  aria-label={label ? text : undefined}
+  aria-describedby={describedBy}
+  data-tooltip-placement={placement && placement !== "top" ? placement : undefined}
+  data-tooltip-theme={theme && theme !== "dark" ? theme : undefined}
+  data-tooltip-delay={delay || undefined}
+  data-tooltip-size={size || undefined}
+  data-tooltip-open={open ? "" : undefined}
+  class={className}
+  style={style}
+  {...rest}
+>
+  <slot />{descId && <span id={descId} hidden>{text}</span>}
+</Tag>

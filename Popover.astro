@@ -1,0 +1,87 @@
+---
+/*
+ * <Popover> — a click popover built on the native Popover API.
+ * Renders the trigger <button> and the popover panel, wires them together
+ * with `popovertarget` and a unique CSS anchor. Zero JS: opening, closing,
+ * light-dismiss (click outside) and Escape are handled by the browser.
+ *
+ *   <Popover label="Options" placement="bottom-start">
+ *     <a href="/settings">Settings</a>
+ *   </Popover>
+ *
+ *   Custom trigger content via the "trigger" slot:
+ *   <Popover>
+ *     <span slot="trigger">⋯</span>
+ *     <p>Anything goes in here.</p>
+ *   </Popover>
+ *
+ * For raw HTML (no component):
+ *   <button popovertarget="menu">Options</button>
+ *   <div id="menu" popover data-popover="bottom">…</div>
+ */
+export type PopoverPlacement = "bottom" | "top" | "left" | "right" | "bottom-start" | "bottom-end" | "top-start" | "top-end";
+
+interface Props {
+  /** Trigger text (or use the "trigger" slot). */
+  label?: string;
+  /** Preferred side. Flips automatically when it doesn't fit. @default "bottom" */
+  placement?: PopoverPlacement;
+  /** Panel id. Auto-generated when omitted. */
+  id?: string;
+  /** "auto" closes on click-outside/Escape and when another opens; "manual" only via the trigger. @default "auto" */
+  mode?: "auto" | "manual";
+  /** Visual theme preset. @default "dark" */
+  theme?: "dark" | "light";
+  /** Class for the trigger <button>. */
+  triggerClass?: string;
+  /** Extra attributes for the trigger <button> (e.g. aria-label, data-tooltip). */
+  triggerProps?: Record<string, unknown>;
+  /** Class for the popover panel. */
+  class?: string;
+  [key: string]: unknown;
+}
+
+const {
+  label,
+  placement = "bottom",
+  id: givenId,
+  mode = "auto",
+  theme,
+  triggerClass,
+  triggerProps = {},
+  class: className,
+  style: userStyle,
+  ...rest
+} = Astro.props;
+
+const id = givenId ?? `astro-popover-${Math.random().toString(36).slice(2, 9)}`;
+const anchor = `--${id}`;
+const panelStyle = [`position-anchor:${anchor}`, userStyle].filter(Boolean).join(";");
+
+// The inline anchor-name would override the tooltip's own anchor, so a trigger
+// that also has a tooltip gets both names (anchor-name accepts a list).
+const { style: triggerStyle, ...triggerAttrs } = triggerProps as Record<string, unknown>;
+const triggerAnchors = "data-tooltip" in triggerAttrs ? `${anchor}, --astro-tooltip` : anchor;
+const triggerInline = [`anchor-name:${triggerAnchors}`, triggerStyle].filter(Boolean).join(";");
+---
+
+<button
+  type="button"
+  popovertarget={id}
+  class={triggerClass}
+  style={triggerInline}
+  {...triggerAttrs}
+>
+  <slot name="trigger">{label}</slot>
+</button>
+<div
+  id={id}
+  popover={mode}
+  data-popover={placement}
+  data-popover-theme={theme && theme !== "dark" ? theme : undefined}
+  class={className}
+  style={panelStyle}
+  {...rest}
+>
+  <slot />
+</div>

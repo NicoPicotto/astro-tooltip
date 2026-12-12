@@ -1,0 +1,67 @@
+{
+   "name": "astro-tooltip",
+   "version": "0.1.0",
+   "description": "Tooltips and popovers for Astro. Zero runtime JS: native CSS anchor positioning and the Popover API. UI-framework agnostic, accessible, no Popper/Floating UI.",
+   "type": "module",
+   "author": "Nicolás Picotto",
+   "license": "MIT",
+   "keywords": [
+      "astro",
+      "astro-integration",
+      "astro-component",
+      "withastro",
+      "tooltip",
+      "popover",
+      "anchor-positioning",
+      "popover-api",
+      "tippy",
+      "floating-ui",
+      "accessibility",
+      "zero-js",
+      "css-only"
+   ],
+   "exports": {
+      ".": {
+         "types": "./dist/index.d.ts",
+         "default": "./dist/index.js"
+      },
+      "./Tooltip.astro": "./Tooltip.astro",
+      "./Popover.astro": "./Popover.astro",
+      "./styles.css": "./dist/styles/tooltip.css"
+   },
+   "main": "./dist/index.js",
+   "types": "./dist/index.d.ts",
+   "files": [
+      "dist",
+      "Tooltip.astro",
+      "Popover.astro",
+      "README.md",
+      "LICENSE"
+   ],
+   "scripts": {
+      "build": "tsc && node scripts/copy-assets.mjs",
+      "dev": "tsc --watch",
+      "typecheck": "tsc --noEmit",
+      "changeset": "changeset",
+      "version": "changeset version",
+      "release": "npm run build && changeset publish",
+      "prepublishOnly": "npm run build"
+   },
+   "publishConfig": {
+      "access": "public"
+   },
+   "peerDependencies": {
+      "astro": ">=4.0.0"
+   },
+   "devDependencies": {
+      "@changesets/cli": "^2.31.0",
+      "@types/node": "^20.11.0",
+      "astro": "^4.16.0",
+      "typescript": "^5.4.0"
+   },
+   "repository": {
+      "type": "git",
+      "url": "git+https://github.com/NicoPicotto/astro-tooltip.git"
+   },
+   "homepage": "https://astro-tooltip.nicopicotto.dev/"
+}
