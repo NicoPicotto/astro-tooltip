@@ -1,32 +1,33 @@
 ---
 /*
  * <Tooltip> — ergonomic wrapper over the `data-tooltip` attribute.
- * Works the same under both engines because it only sets attributes and a
- * few CSS custom properties; the integration's CSS (and optional JS) does
- * the rest.
+ * It only sets attributes and a few CSS custom properties at build time;
+ * the integration's stylesheet does the rest. Zero runtime JS.
  *
- *   Wrap anything (the wrapper shows the tooltip on hover, or when anything
- *   inside it gets keyboard focus):
- *     <Tooltip text="Copy to clipboard"><button>⎘</button></Tooltip>
- *
- *   Or render the trigger itself with `as` (best for accessibility):
+ *   Render the trigger itself with `as` (best for accessibility — wires
+ *   aria-describedby at build time):
  *     <Tooltip as="button" text="Copy to clipboard" label>⎘</Tooltip>
+ *
+ *   Or wrap anything (shows on hover, or when anything inside gets keyboard
+ *   focus — but can't wire aria-describedby to the inner element):
+ *     <Tooltip text="Copy to clipboard"><button>⎘</button></Tooltip>
  *
  * For raw HTML (no component), just use the attribute directly:
  *   <button data-tooltip="Copy to clipboard">⎘</button>
  */
+import type { HTMLTag, Polymorphic } from "astro/types";
+import { joinStyles, nextId } from "./dist/component-utils.js";
+
 export type TooltipPlacement = "top" | "bottom" | "left" | "right";
 
-interface Props {
+interface OwnProps {
   /** The tooltip text. */
   text: string;
   /** Preferred side. Flips automatically when it doesn't fit. @default "top" */
   placement?: TooltipPlacement;
-  /** Element/tag to render. @default "span" */
-  as?: string;
   /**
-   * Use `text` as the element's accessible name (sets aria-label). Use it
-   * for icon-only triggers rendered with `as`.
+   * Use `text` as the element's accessible name (sets aria-label). For
+   * icon-only triggers rendered with `as`; ignored in wrapper mode.
    */
   label?: boolean;
   /** Visual theme preset. @default "dark" */
@@ -41,9 +42,9 @@ interface Props {
   maxWidth?: string;
   /** Force the tooltip visible (docs, demos, onboarding). */
   open?: boolean;
-  class?: string;
-  [key: string]: unknown;
 }
+
+type Props<Tag extends HTMLTag = "span"> = OwnProps & Omit<Polymorphic<{ as: Tag }>, keyof OwnProps>;
 
 const {
   text,
@@ -59,23 +60,22 @@ const {
   class: className,
   style: userStyle,
   ...rest
-} = Astro.props;
+} = Astro.props as Props<HTMLTag> & Record<string, unknown>;
 
-const vars = [
+const style = joinStyles(
   offset ? `--tooltip-offset:${offset}` : "",
   maxWidth ? `--tooltip-max-width:${maxWidth}` : "",
-]
-  .filter(Boolean)
-  .join(";");
+  userStyle,
+);
 
-const style = [vars, userStyle].filter(Boolean).join(";") || undefined;
-
-// When the component renders the trigger itself (`as`), wire the tooltip text
-// as an accessible description at build time: a hidden span + aria-describedby.
-// No runtime JS. (In wrapper mode the focusable element is inside the slot, so
-// it can't be wired from here — prefer `as` or the raw attribute for that.)
+// When the component renders the trigger itself (`as`), it can use `text` as
+// the accessible name (`label`) or wire it as an accessible description: a
+// hidden span + aria-describedby, at build time. In wrapper mode the
+// focusable element is inside the slot, so neither is possible — and an
+// aria-label on a generic <span> is invalid ARIA, so `label` is ignored.
 const isTrigger = Astro.props.as != null;
-const descId = isTrigger && !label ? `astro-tooltip-${Math.random().toString(36).slice(2, 9)}` : undefined;
+const useLabel = isTrigger && label;
+const descId = isTrigger && !useLabel ? nextId(Astro.locals, "astro-tooltip-desc") : undefined;
 const describedBy = descId
   ? [rest["aria-describedby"], descId].filter(Boolean).join(" ")
   : (rest["aria-describedby"] as string | undefined);
@@ -83,8 +83,8 @@ delete rest["aria-describedby"];
 ---
 
 <Tag
-  data-tooltip={label ? "" : text}
-  aria-label={label ? text : undefined}
+  data-tooltip={useLabel ? "" : text}
+  aria-label={useLabel ? text : undefined}
   aria-describedby={describedBy}
   data-tooltip-placement={placement && placement !== "top" ? placement : undefined}
   data-tooltip-theme={theme && theme !== "dark" ? theme : undefined}

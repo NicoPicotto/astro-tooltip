@@ -7,3 +7,5 @@ playground/.astro/
 .DS_Store
 CLAUDE.md
 internal.md
+test-results/
+playwright-report/

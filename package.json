@@ -38,6 +38,9 @@
       "README.md",
       "LICENSE"
    ],
+   "sideEffects": [
+      "*.css"
+   ],
    "scripts": {
       "build": "tsc && node scripts/copy-assets.mjs",
       "dev": "tsc --watch",
@@ -54,9 +57,13 @@
       "astro": ">=4.0.0"
    },
    "devDependencies": {
+      "@arethetypeswrong/cli": "^0.18.5",
+      "@axe-core/playwright": "^4.14.1",
       "@changesets/cli": "^2.31.0",
+      "@playwright/test": "^1.66.0",
       "@types/node": "^20.11.0",
       "astro": "^4.16.0",
+      "publint": "^0.3.25",
       "typescript": "^5.4.0"
    },
    "repository": {

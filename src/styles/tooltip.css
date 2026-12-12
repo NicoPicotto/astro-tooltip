@@ -51,10 +51,6 @@
    /* ============================================================
     * TOOLTIP — BASE (every browser)
     * ============================================================ */
-   [data-tooltip] {
-      position: relative;
-   }
-
    [data-tooltip]::after {
       /* Text comes from the attribute. The `/ ""` alt text hides the
          generated content from assistive tech so it never pollutes the
@@ -97,11 +93,13 @@
       --_tooltip-dx: 0;
       --_tooltip-dy: 1;
 
-      /* Hidden state. Visibility (not display) keeps it hit-testable while
-         fading out, so the pointer can travel from trigger to tooltip. */
+      /* Hidden state. `visibility: hidden` already makes it non-hit-testable,
+         and because visibility only flips after hide-delay + duration, the
+         tooltip stays hoverable while it fades out: the pointer can cross
+         the gap from trigger to tooltip (WCAG 1.4.13). No `pointer-events`
+         here on purpose: it isn't transitionable and would flip instantly. */
       opacity: 0;
       visibility: hidden;
-      pointer-events: none;
       translate: calc(var(--_tooltip-dx) * var(--_tooltip-motion, 0px))
          calc(var(--_tooltip-dy) * var(--_tooltip-motion, 0px));
       transition:
@@ -154,7 +152,6 @@
    [data-tooltip]:is(:focus-visible, :has(:focus-visible), [data-tooltip-open])::after {
       opacity: 1;
       visibility: visible;
-      pointer-events: auto;
       translate: 0 0;
       transition:
          opacity var(--tooltip-duration, 150ms) var(--tooltip-easing, cubic-bezier(0.16, 1, 0.3, 1)) var(--tooltip-delay, 100ms),
@@ -166,7 +163,6 @@
       [data-tooltip]:hover::after {
          opacity: 1;
          visibility: visible;
-         pointer-events: auto;
          translate: 0 0;
          transition:
             opacity var(--tooltip-duration, 150ms) var(--tooltip-easing, cubic-bezier(0.16, 1, 0.3, 1)) var(--tooltip-delay, 100ms),
@@ -174,10 +170,53 @@
             visibility 0s linear var(--tooltip-delay, 100ms);
       }
    }
+   /* Nested triggers: only the innermost hovered/focused tooltip shows
+      (:hover and :has(:focus-visible) bubble up to ancestors). A separate
+      rule on purpose: a browser without :has() drops just this one. */
+   [data-tooltip]:not([data-tooltip-open]):has([data-tooltip]:is(:hover, :focus-visible))::after {
+      opacity: 0;
+      visibility: hidden;
+      transition:
+         opacity var(--tooltip-duration, 150ms) var(--tooltip-easing, cubic-bezier(0.16, 1, 0.3, 1)),
+         translate var(--tooltip-duration, 150ms) var(--tooltip-easing, cubic-bezier(0.16, 1, 0.3, 1)),
+         visibility 0s linear var(--tooltip-duration, 150ms);
+   }
    /* Motion only for users who haven't asked to reduce it. */
    @media (prefers-reduced-motion: no-preference) {
       [data-tooltip]::after {
          --_tooltip-motion: var(--tooltip-motion, 4px);
+      }
+   }
+
+   /* ============================================================
+    * TOOLTIP — CLASSIC-ONLY extras (browsers without the anchored layer)
+    * ============================================================ */
+   @supports not ((anchor-scope: all) and (position-try-fallbacks: flip-block)) {
+      /* The trigger is the containing block of the classic tooltip. Only
+         here: the anchored ::after is fixed and doesn't need it, so we never
+         fight a user's `position` (e.g. Tailwind's `absolute`). */
+      [data-tooltip] {
+         position: relative;
+      }
+
+      /* A hidden absolute ::after still adds scrollable overflow (even with
+         visibility: hidden), so a trigger near the edge would cause a
+         scrollbar. While hidden, park the tooltip a viewport away towards
+         the top/start, where overflow is never scrollable. `transform` is
+         interpolable, so the 0s transition honours the hide delay: it only
+         moves after the fade-out and stays hoverable meanwhile (the hover
+         bridge keeps working). A browser without :has() drops these rules
+         and keeps the plain base. */
+      [data-tooltip]:not(:hover, :focus-visible, :has(:focus-visible), [data-tooltip-open])::after {
+         transform: translate(-100vw, -100vh);
+         transition:
+            opacity var(--tooltip-duration, 150ms) var(--tooltip-easing, cubic-bezier(0.16, 1, 0.3, 1)) var(--tooltip-hide-delay, 80ms),
+            translate var(--tooltip-duration, 150ms) var(--tooltip-easing, cubic-bezier(0.16, 1, 0.3, 1)) var(--tooltip-hide-delay, 80ms),
+            visibility 0s linear calc(var(--tooltip-hide-delay, 80ms) + var(--tooltip-duration, 150ms)),
+            transform 0s linear calc(var(--tooltip-hide-delay, 80ms) + var(--tooltip-duration, 150ms));
+      }
+      [data-tooltip]:not(:hover, :focus-visible, :has(:focus-visible), [data-tooltip-open]):dir(rtl)::after {
+         transform: translate(100vw, -100vh);
       }
    }
 
@@ -298,27 +337,29 @@
       }
    }
 
-   /* Anchored placement. Only applies when the popover has an explicit
-      `position-anchor` (the <Popover> component sets it for you at build
-      time; with raw markup, add it inline). Without one, the popover keeps
-      the browser's default: centred in the viewport. */
+   /* Anchored placement. Only applies to popovers marked as anchored: the
+      <Popover> component emits `data-popover-anchored` + `position-anchor`
+      at build time; with raw markup, add `data-popover-anchored` and a
+      `position-anchor` (an inline `position-anchor` alone still works, for
+      backwards compatibility). Unmarked popovers keep the browser default:
+      centred in the viewport. */
    @supports (position-area: bottom) and (position-try-fallbacks: flip-block) {
-      [data-popover][style*="position-anchor"] {
+      [data-popover]:is([data-popover-anchored], [style*="position-anchor"]) {
          inset: auto;
          margin: var(--popover-offset, 8px);
          position-area: bottom;
          position-try-fallbacks: flip-block, flip-inline;
       }
-      [data-popover="top"][style*="position-anchor"]          { position-area: top; }
-      [data-popover="bottom-start"][style*="position-anchor"] { position-area: bottom span-right; }
-      [data-popover="bottom-end"][style*="position-anchor"]   { position-area: bottom span-left; }
-      [data-popover="top-start"][style*="position-anchor"]    { position-area: top span-right; }
-      [data-popover="top-end"][style*="position-anchor"]      { position-area: top span-left; }
-      [data-popover="left"][style*="position-anchor"] {
+      [data-popover="top"]:is([data-popover-anchored], [style*="position-anchor"])          { position-area: top; }
+      [data-popover="bottom-start"]:is([data-popover-anchored], [style*="position-anchor"]) { position-area: bottom span-right; }
+      [data-popover="bottom-end"]:is([data-popover-anchored], [style*="position-anchor"])   { position-area: bottom span-left; }
+      [data-popover="top-start"]:is([data-popover-anchored], [style*="position-anchor"])    { position-area: top span-right; }
+      [data-popover="top-end"]:is([data-popover-anchored], [style*="position-anchor"])      { position-area: top span-left; }
+      [data-popover="left"]:is([data-popover-anchored], [style*="position-anchor"]) {
          position-area: left;
          position-try-fallbacks: flip-inline, bottom, top;
       }
-      [data-popover="right"][style*="position-anchor"] {
+      [data-popover="right"]:is([data-popover-anchored], [style*="position-anchor"]) {
          position-area: right;
          position-try-fallbacks: flip-inline, bottom, top;
       }

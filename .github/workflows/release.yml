@@ -12,7 +12,12 @@ permissions:
   id-token: write       # npm trusted publishing (OIDC) + provenance
 
 jobs:
+  # Nothing is versioned or published unless CI passes on this exact commit.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   release:
+    needs: ci
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,9 +31,7 @@ jobs:
       - name: Install
         run: npm ci
 
-      - name: Build
-        run: npm run build
-
+      # No separate build step: `npm run release` builds right before publishing.
       - name: Create Release PR or Publish to npm
         uses: changesets/action@v1
         with:

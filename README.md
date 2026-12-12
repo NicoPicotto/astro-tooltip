@@ -36,6 +36,12 @@ export default defineConfig({
 
 That's it. The integration injects the stylesheet for you — no manual CSS import needed.
 
+Not using the integration (or not using Astro at all)? The stylesheet works on any HTML. Import it yourself:
+
+```js
+import "astro-tooltip/styles.css";
+```
+
 ## Usage
 
 Use the component:
@@ -52,6 +58,8 @@ import Tooltip from "astro-tooltip/Tooltip.astro";
   <a href="https://astro.build" target="_blank">Wrap anything.</a>
 </Tooltip>
 ```
+
+Prefer `as` when you can: the component then renders the trigger itself and wires `aria-describedby` at build time. In wrapper mode the focusable element lives inside the slot, so it can't be wired from the component.
 
 Or the raw attribute (works on anything, including markup from other frameworks):
 
@@ -85,12 +93,12 @@ Click to open, click outside or press Escape to close — all handled by the bro
 ---
 import Popover from "astro-tooltip/Popover.astro";
 ---
-<Popover label="Options" placement="bottom-start">
+<Popover triggerText="Options" placement="bottom-start">
   <a href="/settings">Settings</a>
   <a href="/logout">Log out</a>
 </Popover>
 
-<Popover placement="top">
+<Popover placement="top" triggerProps={{ "aria-label": "More" }}>
   <span slot="trigger">⋯</span>
   <p>Custom trigger content via the "trigger" slot.</p>
 </Popover>
@@ -98,12 +106,14 @@ import Popover from "astro-tooltip/Popover.astro";
 
 The component renders the trigger `<button>` and the panel, and wires them together with `popovertarget` and a unique CSS anchor at build time. Placements: `bottom` (default), `top`, `left`, `right`, `bottom-start`, `bottom-end`, `top-start`, `top-end`.
 
-Or the raw markup. Give it an anchor and it's placed next to its trigger; without one it opens centred (the browser default):
+Or the raw markup. Mark it with `data-popover-anchored`, give it an anchor and it's placed next to its trigger; without them it opens centred (the browser default):
 
 ```html
 <button popovertarget="menu" style="anchor-name: --menu">Options</button>
-<div id="menu" popover data-popover="bottom" style="position-anchor: --menu">…</div>
+<div id="menu" popover data-popover="bottom" data-popover-anchored style="position-anchor: --menu">…</div>
 ```
+
+(An inline `position-anchor` without `data-popover-anchored` keeps working, for backwards compatibility.)
 
 > Popover panels render a `<div>`, so don't put them inside a `<p>`. And if you set your own `anchor-name` on an element that also has `data-tooltip`, include the tooltip's anchor in the list: `anchor-name: --menu, --astro-tooltip` (the `<Popover>` component does this for you).
 
@@ -116,7 +126,7 @@ Or the raw markup. Give it an anchor and it's placed next to its trigger; withou
 | `text`      | `string` (required)                      | —         |
 | `placement` | `"top" \| "bottom" \| "left" \| "right"` | `"top"`   |
 | `as`        | any tag — renders the trigger itself and wires `aria-describedby` | `"span"` (wrapper) |
-| `label`     | `boolean` — use `text` as the `aria-label` | `false` |
+| `label`     | `boolean` — use `text` as the `aria-label` (with `as`; ignored in wrapper mode) | `false` |
 | `theme`     | `"dark" \| "light"`                      | `"dark"`  |
 | `delay`     | `"instant" \| "short" \| "long"`         | `"short"` |
 | `size`      | `"small" \| "large"`                     | —         |
@@ -128,7 +138,8 @@ Or the raw markup. Give it an anchor and it's placed next to its trigger; withou
 
 | Prop           | Type                                                  | Default    |
 | -------------- | ----------------------------------------------------- | ---------- |
-| `label`        | trigger text (or use the `trigger` slot)              | —          |
+| `triggerText`  | trigger text (or use the `trigger` slot)              | —          |
+| `label`        | deprecated alias of `triggerText`, removed in 1.0     | —          |
 | `placement`    | see above                                             | `"bottom"` |
 | `mode`         | `"auto"` (light-dismiss) \| `"manual"`                | `"auto"`   |
 | `theme`        | `"dark" \| "light"`                                   | `"dark"`   |
@@ -145,7 +156,7 @@ There's no engine to choose: one stylesheet upgrades itself with `@supports`.
 | **Anchored**         | **none**   | flips when it doesn't fit, escapes `overflow: hidden`, stays on screen | browsers with CSS anchor positioning + `anchor-scope` |
 | **Classic** (fallback) | **none** | positioned above/below/beside the trigger, no flipping           | everywhere                                    |
 
-Why this matters: everything that depends on anchor positioning lives inside an `@supports` block. A browser that doesn't understand it simply keeps the classic rules — so a tooltip can never end up broken or stuck invisible. Popovers follow the same idea: the hidden/animated state only exists inside `@supports selector(:popover-open)`, and a popover without a `position-anchor` falls back to the browser's centred default.
+Why this matters: everything that depends on anchor positioning lives inside an `@supports` block. A browser that doesn't understand it simply keeps the classic rules — so a tooltip can never end up broken or stuck invisible. Popovers follow the same idea: the hidden/animated state only exists inside `@supports selector(:popover-open)`, and a popover that isn't anchored falls back to the browser's centred default.
 
 ## Options
 
@@ -186,6 +197,12 @@ Tune per element with CSS custom properties (via the component or inline style):
 Popovers have the same set with a `--popover-` prefix (`bg`, `color`, `border`, `radius`, `padding`, `shadow`, `offset`, `min-width`, `max-width`, `max-height`, `duration`, `easing`, `motion`).
 
 Everything ships inside `@layer astro-tooltip`, so your own styles always win without specificity battles.
+
+If you use cascade layers yourself (Tailwind v4 does), declare the order once so the library's layer sits below yours, e.g. at the top of your global CSS:
+
+```css
+@layer astro-tooltip, theme, base, components, utilities;
+```
 
 ### Theming
 
@@ -278,9 +295,22 @@ Keeps the tooltip visible without hover or focus. Handy for docs, demos and onbo
 
 ## Accessibility
 
-The tooltip is drawn with `content: attr(data-tooltip) / ""` — the empty alt text keeps it out of the trigger's accessible name, so a `Save` button with a tooltip is still announced as "Save". `<Tooltip as="…">` renders a hidden description and `aria-describedby` at build time, so screen readers announce the tooltip text (with the raw attribute, add your own `aria-describedby` if the text matters). Tooltips show on `:focus-visible`, react to hover only on devices that really hover (no sticky tooltips on touch), stay open while the pointer moves onto them, and users with `prefers-reduced-motion: reduce` get no movement. This is built into the CSS, not bolted on — there's no configuration to forget.
+The tooltip is drawn with `content: attr(data-tooltip) / ""` — the empty alt text keeps it out of the trigger's accessible name, so a `Save` button with a tooltip is still announced as "Save". `<Tooltip as="…">` renders a hidden description and `aria-describedby` at build time, so screen readers announce the tooltip text (with the raw attribute, add your own `aria-describedby` if the text matters). Tooltips show on `:focus-visible`, react to hover only on devices that really hover (no sticky tooltips on touch), stay open while the pointer moves onto them (the hide delay bridges the gap), and users with `prefers-reduced-motion: reduce` get no movement. This is built into the CSS, not bolted on — there's no configuration to forget.
 
 The honest trade-off of zero JS: CSS can't listen for keys, so **Escape doesn't hide a hover tooltip** — moving the pointer away or blurring does. Popovers *do* close on Escape, natively. Keep tooltip text short and non-interactive; for links or buttons inside, use a `<Popover>`.
+
+## Limitations
+
+The tooltip is the trigger's own `::after` pseudo-element. That is what makes it zero-JS, and it comes with a few rules:
+
+- **No void or replaced elements.** `<input>`, `<img>`, `<select>`, `<textarea>`, `<iframe>` can't render `::after`. Wrap them: `<Tooltip text="…"><input … /></Tooltip>`.
+- **The trigger's own `::after` is taken.** If your element already uses `::after` (an animated underline, a ripple, an icon font), the two will collide. Wrap it instead.
+- **It's part of the trigger.** Clicking the tooltip clicks the trigger (a link navigates, a button fires).
+- **Stacking contexts.** The tooltip can't rise above an ancestor that creates a stacking context (`transform`, `filter`, `isolation`, `z-index` + position…). A neighbouring card can cover it, and `--tooltip-z` can't help (it only works inside that context): give the ancestor itself a higher `z-index`.
+- **Transformed ancestors.** Inside an ancestor with `transform`/`filter`/`will-change` (e.g. a scroll animation), the tooltip stays next to its trigger, but "does it fit?" is measured against that ancestor, not the viewport.
+- **Safari (WebKit bug).** WebKit runs no CSS transitions on an anchor-positioned `::after`, so in Safari's anchored layer tooltips appear and disappear without the fade, and the hover bridge onto the tooltip doesn't work. Everything else does.
+- **Classic layer only:** a trigger with `overflow: hidden` (e.g. truncated text) clips its own tooltip, and nothing flips at the viewport edges.
+- **Touch.** Tooltips only react to real hover and keyboard focus, so touch users don't see them. Never put information only in a tooltip; use `label` / `aria-label` for icon-only buttons.
 
 ## Browser support
 
@@ -292,7 +322,7 @@ Tooltips work in every browser. The anchored layer needs [CSS anchor positioning
 
 ## How it works
 
-All the logic lives in one stylesheet. The base rules position `[data-tooltip]::after` absolutely inside its trigger — the classic CSS tooltip, valid everywhere. Inside `@supports (anchor-scope: all)` the same pseudo-element becomes `position: fixed` and anchors to its own trigger (`anchor-scope` keeps every trigger separate), and `position-try-fallbacks` flips it when it doesn't fit. Popovers are plain native `[popover]` elements: `position-area` places the panel when it has a `position-anchor`, and `@starting-style` animates the entrance. The Astro components do the rest at build time — unique ids, anchors and `aria-describedby` — so there's never a script to ship, hydrate or re-initialise.
+All the logic lives in one stylesheet. The base rules position `[data-tooltip]::after` absolutely inside its trigger — the classic CSS tooltip, valid everywhere. Inside `@supports (anchor-scope: all)` the same pseudo-element becomes `position: fixed` and anchors to its own trigger (`anchor-scope` keeps every trigger separate), and `position-try-fallbacks` flips it when it doesn't fit. Popovers are plain native `[popover]` elements: `position-area` places the panel when it's marked `data-popover-anchored` (or has an inline `position-anchor`), and `@starting-style` animates the entrance. The Astro components do the rest at build time — unique ids, anchors and `aria-describedby` — so there's never a script to ship, hydrate or re-initialise.
 
 ## License
 

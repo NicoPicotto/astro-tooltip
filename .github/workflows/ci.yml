@@ -1,19 +1,25 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  # Pushes to main run CI through release.yml (workflow_call), so a release
+  # only happens after CI passes — and CI doesn't run twice.
+  workflow_call:
 
 jobs:
   build:
+    name: Build & test (Astro ${{ matrix.astro }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        astro: ["4", "latest"]
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install
@@ -25,15 +31,45 @@ jobs:
       - name: Build library
         run: npm run build
 
+      - name: Lint package (publint + attw)
+        if: matrix.astro == 'latest'
+        run: |
+          npx publint
+          # .astro and .css entrypoints can't be resolved by TypeScript alone;
+          # check the integration entry.
+          npx attw --pack . --profile esm-only --entrypoints .
+
       # The real test: build a real Astro site against the freshly built lib
       # and assert it ships zero <script> tags. Zero JS is the whole point.
       - name: Playground smoke test
         run: |
           cd playground
           npm ci
+          if [ "${{ matrix.astro }}" != "4" ]; then npm install --no-save astro@${{ matrix.astro }}; fi
+          npx astro --version
           npm run build
           if grep -q '<script' dist/index.html; then
             echo "::error::A <script> tag leaked — zero-JS guarantee broken"
             exit 1
           fi
           echo "OK: build shipped zero client JS"
+          cp dist/index.html /tmp/first.html
+          npm run build
+          if ! diff -q dist/index.html /tmp/first.html; then
+            echo "::error::Two builds produced different HTML — ids must be deterministic"
+            exit 1
+          fi
+          echo "OK: reproducible build"
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium firefox webkit
+
+      - name: Behaviour tests (Chromium, Firefox, WebKit + axe)
+        run: npx playwright test
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-astro-${{ matrix.astro }}
+          path: test-results/
+          retention-days: 7

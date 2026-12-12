@@ -22,7 +22,7 @@ export default function astroTooltip(): AstroIntegration {
         // each page's server render, so Astro emits the <link>/inline <style>
         // reliably — and ships ZERO client JS.
         injectScript("page-ssr", `import ${JSON.stringify(`${PKG.name}/styles.css`)};`);
-        logger.info("enabled (zero runtime JS)");
+        logger.debug("enabled (zero runtime JS)");
       },
     },
   };

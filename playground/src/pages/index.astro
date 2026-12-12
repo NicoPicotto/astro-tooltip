@@ -5,9 +5,12 @@ import Popover from "astro-tooltip/Popover.astro";
 <html lang="en">
   <head><meta charset="utf-8" /><meta name="viewport" content="width=device-width" /><title>astro-tooltip playground</title></head>
   <body style="font-family: system-ui; background:#0a0a0a; color:#eee; padding: 0 2rem 60vh; margin:0;">
+    <main>
     <!-- Edge case: trigger glued to the top edge (should flip to bottom) -->
     <button id="edge-top" data-tooltip="I flipped to the bottom because there is no room above">Top edge</button>
     <button id="edge-right" data-tooltip="I should stay inside the viewport on the right side" style="position:absolute; right:0; top:0">Right edge</button>
+    <!-- Fallback scroll-x check: placement right, glued to the right edge -->
+    <button id="edge-right-r" data-tooltip="Placement right at the right edge: must not cause horizontal scroll" data-tooltip-placement="right" style="position:absolute; right:0; top:3rem">Right edge, right</button>
 
     <h1 style="margin-top:4rem">astro-tooltip playground</h1>
 
@@ -34,25 +37,49 @@ import Popover from "astro-tooltip/Popover.astro";
       <button id="t-xform-b" data-tooltip="Below me" data-tooltip-placement="bottom">bottom</button>
     </div>
 
+    <h2>Nested triggers (only the innermost shows)</h2>
+    <div style="padding:2rem 0">
+      <span id="t-nest-outer" data-tooltip="Outer" tabindex="0" style="display:inline-block; padding:1rem; border:1px dashed #555">
+        outer <button id="t-nest-inner" data-tooltip="Inner">inner</button>
+      </span>
+    </div>
+
+    <h2>Hover bridge (move the pointer onto the tooltip; it must stay open)</h2>
+    <div style="padding:2rem 0">
+      <button id="t-bridge" data-tooltip="Reach me across the gap" style="--tooltip-offset: 16px">hover then move up</button>
+    </div>
+
+    <h2>User positioning wins (e.g. Tailwind `absolute`)</h2>
+    <div style="position:relative; height:3rem; border:1px dashed #555">
+      <button id="t-abs" class="abs" data-tooltip="I'm still absolute">absolute bottom-right</button>
+    </div>
+    <style is:global>@layer utilities { .abs { position: absolute; right: .5rem; bottom: .5rem; } }</style>
+
     <h2>Component</h2>
     <div style="display:flex; gap:1rem; padding:2rem 0">
       <Tooltip text="Wrapper mode"><button id="c-wrap">wrapped button</button></Tooltip>
       <Tooltip as="button" id="c-as" text="Rendered as the button" placement="bottom">as=button</Tooltip>
       <Tooltip as="button" id="c-label" text="Delete" label theme="light">🗑</Tooltip>
+      <Tooltip as="button" id="c-style" text="Object style prop" style={{ outline: "1px solid #b9ff57", "--tooltip-bg": "#27272a" }}>style object</Tooltip>
+      <Tooltip id="c-wrap-label" text="label is ignored in wrapper mode" label><button>wrapper + label</button></Tooltip>
       <Tooltip text="A much longer tooltip that should wrap nicely onto several lines because it has a max width" maxWidth="14rem"><span tabindex="0">long text</span></Tooltip>
     </div>
 
     <h2>Popovers</h2>
     <div style="display:flex; gap:1rem">
-      <Popover label="Component popover" placement="bottom-start">
+      <Popover triggerText="Component popover" placement="bottom-start">
         <p style="margin:0 0 .5rem">Native popover, anchored, zero JS.</p>
         <button data-tooltip="Tooltips inside popovers work">hover me</button>
       </Popover>
-      <Popover label="Top" placement="top" theme="light">Light, on top.</Popover>
+      <Popover label="Top (deprecated label)" placement="top" theme="light">Light, on top.</Popover>
+      <Popover id="my.popover id" triggerText="Odd id" triggerProps={{ style: { color: "tomato" }, "data-tooltip": "Popover trigger with a tooltip" }} style={{ minWidth: "12rem" }}>Custom id with dots and spaces, object styles.</Popover>
       <button id="raw-trigger" popovertarget="raw-pop">Raw popover</button>
       <div id="raw-pop" popover data-popover="bottom">Raw markup without an anchor: centred (browser default).</div>
       <button popovertarget="raw-anchored" style="anchor-name: --raw">Raw + anchor</button>
       <div id="raw-anchored" popover data-popover="right" style="position-anchor: --raw">Raw markup with an inline anchor.</div>
+      <button popovertarget="raw-flagged" style="anchor-name: --raw-flagged">Raw + data-popover-anchored</button>
+      <div id="raw-flagged" popover data-popover="bottom-end" data-popover-anchored style="position-anchor: --raw-flagged">Raw markup flagged with data-popover-anchored.</div>
     </div>
+    </main>
   </body>
 </html>
