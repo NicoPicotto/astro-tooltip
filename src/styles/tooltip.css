@@ -187,6 +187,12 @@
     * anchor-scope   => every trigger anchors its own ::after.
     * try-fallbacks  => flips to the other side when it doesn't fit.
     * Browsers without support keep the BASE rules above.
+    *
+    * Placement uses anchor() insets, NOT position-area: an ancestor with a
+    * transform/filter/will-change (e.g. an astro-reveal animation) becomes
+    * the containing block of a fixed element, and position-area would then
+    * squash the tooltip inside that box — on top of its own trigger. anchor()
+    * insets glue it to the trigger and let it overflow that box instead.
     * ============================================================ */
    @supports (anchor-scope: all) and (position-try-fallbacks: flip-block) {
       [data-tooltip] {
@@ -199,22 +205,44 @@
          position: fixed;
          position-anchor: --astro-tooltip;
          inset: auto;
+         margin: 0;
          transform: none;
-         margin: var(--tooltip-offset, 8px);
-         position-area: top;
-         position-try-fallbacks: flip-block;
+         bottom: anchor(top);
+         margin-bottom: var(--tooltip-offset, 8px);
+         justify-self: anchor-center;
+         /* centred doesn't fit → other side, then edge-aligned variants
+            (anchor-center alone only avoids overflowing the start edge) */
+         position-try-fallbacks:
+            flip-block,
+            --astro-tooltip-end,
+            --astro-tooltip-end flip-block,
+            --astro-tooltip-start,
+            --astro-tooltip-start flip-block;
          position-visibility: anchors-visible;
       }
       [data-tooltip][data-tooltip-placement="bottom"]::after {
-         position-area: bottom;
+         bottom: auto;
+         top: anchor(bottom);
+         margin-bottom: 0;
+         margin-top: var(--tooltip-offset, 8px);
       }
       [data-tooltip][data-tooltip-placement="left"]::after {
-         position-area: left;
-         position-try-fallbacks: flip-inline, top, bottom;
+         bottom: auto;
+         right: anchor(left);
+         margin-bottom: 0;
+         margin-right: var(--tooltip-offset, 8px);
+         justify-self: auto;
+         align-self: anchor-center;
+         position-try-fallbacks: flip-inline;
       }
       [data-tooltip][data-tooltip-placement="right"]::after {
-         position-area: right;
-         position-try-fallbacks: flip-inline, top, bottom;
+         bottom: auto;
+         left: anchor(right);
+         margin-bottom: 0;
+         margin-left: var(--tooltip-offset, 8px);
+         justify-self: auto;
+         align-self: anchor-center;
+         position-try-fallbacks: flip-inline;
       }
    }
 
@@ -295,4 +323,18 @@
          position-try-fallbacks: flip-inline, bottom, top;
       }
    }
+}
+
+/* Edge-aligned fallbacks for anchored tooltips (used by position-try-fallbacks
+   above). Top level on purpose: browsers without anchor positioning ignore
+   them, and they only apply when referenced. */
+@position-try --astro-tooltip-end {
+   justify-self: auto;
+   left: auto;
+   right: anchor(right);
+}
+@position-try --astro-tooltip-start {
+   justify-self: auto;
+   right: auto;
+   left: anchor(left);
 }

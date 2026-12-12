@@ -28,6 +28,12 @@ import Popover from "astro-tooltip/Popover.astro";
       <button id="t-clip" data-tooltip="I escape the overflow:hidden box when anchor positioning is supported">clipped?</button>
     </div>
 
+    <h2>Inside a transformed ancestor (e.g. an astro-reveal animation)</h2>
+    <div style="display:flex; gap:1rem; transform: translateY(2px); padding:0">
+      <button id="t-xform" data-tooltip="Above me, not on top of me">transformed row</button>
+      <button id="t-xform-b" data-tooltip="Below me" data-tooltip-placement="bottom">bottom</button>
+    </div>
+
     <h2>Component</h2>
     <div style="display:flex; gap:1rem; padding:2rem 0">
       <Tooltip text="Wrapper mode"><button id="c-wrap">wrapped button</button></Tooltip>
